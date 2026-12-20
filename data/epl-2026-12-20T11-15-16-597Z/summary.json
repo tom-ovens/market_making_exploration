@@ -1,0 +1,23 @@
+{
+  "started_at": "2026-12-20T11:15:16.608Z",
+  "ended_at": "2026-12-20T11:20:16.614Z",
+  "requested_duration_seconds": 300,
+  "connections": 1,
+  "reconnects": 0,
+  "errors": 0,
+  "counts": {
+    "book": 116,
+    "price_change": 4064,
+    "last_trade_price": 16
+  },
+  "assets": 90,
+  "assets_with_snapshot": 90,
+  "missing_initial_snapshots": [],
+  "connection_details": [
+    {
+      "connection": 1,
+      "subscribed": true,
+      "missing_snapshots": []
+    }
+  ]
+}

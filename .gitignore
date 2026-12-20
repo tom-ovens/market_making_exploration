@@ -1,0 +1,4 @@
+# Rebuilt from frames.jsonl(.gz) with: node reconstruct.mjs <capture-directory>
+data/**/reconstructed/
+# Raw captures are committed gzipped as frames.jsonl.gz (GitHub rejects files over 100 MB)
+data/**/frames.jsonl
