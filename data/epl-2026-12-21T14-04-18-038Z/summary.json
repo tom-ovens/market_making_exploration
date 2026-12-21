@@ -1,0 +1,29 @@
+{
+  "started_at": "2026-12-21T14:04:18.043Z",
+  "ended_at": "2026-12-21T14:04:48.048Z",
+  "requested_duration_seconds": 30,
+  "connections": 1,
+  "reconnects": 0,
+  "errors": 0,
+  "counts": {
+    "book": 33,
+    "price_change": 74
+  },
+  "assets": 66,
+  "book_outcome": "Yes",
+  "book_assets": 33,
+  "assets_with_snapshot": 33,
+  "missing_initial_snapshots": [],
+  "no_side_filter": {
+    "no_books_dropped": 33,
+    "no_changes_dropped": 133,
+    "unmirrored_changes": 0
+  },
+  "connection_details": [
+    {
+      "connection": 1,
+      "subscribed": true,
+      "missing_snapshots": []
+    }
+  ]
+}

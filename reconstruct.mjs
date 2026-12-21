@@ -1,5 +1,6 @@
-import { createReadStream, mkdirSync, openSync, closeSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { createGunzip } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -42,6 +43,9 @@ function cursor(event) {
   return { epoch: event.epoch, seq: event.seq };
 }
 
+// Only Yes books are reconstructed: the No book is its mirror (No level = 1 - price, same size, opposite side).
+export const BOOK_OUTCOME = 'Yes';
+
 function decimalResult(value) {
   return Number(value.toFixed(12));
 }
@@ -53,7 +57,8 @@ export class Reconstructor {
     this.connection = null;
     this.counts = { snapshots: 0, updates: 0, missing_snapshot: 0, sequence_jumps: 0,
       sequence_regressions: 0, epoch_changes: 0, unsequenced: 0, stale_snapshots: 0, bbo_mismatches: 0,
-      same_sequence_snapshot_matches: 0, same_sequence_snapshot_mismatches: 0, advanced_snapshots: 0 };
+      same_sequence_snapshot_matches: 0, same_sequence_snapshot_mismatches: 0, advanced_snapshots: 0,
+      ignored_no_snapshots: 0, ignored_no_changes: 0 };
   }
 
   changeConnection(connection) {
@@ -72,6 +77,7 @@ export class Reconstructor {
 
   snapshot(event, context) {
     const asset = this.checkAsset(event.asset_id, event.market);
+    if (asset.outcome !== BOOK_OUTCOME) { this.counts.ignored_no_snapshots++; return null; }
     const next = cursor(event);
     const previous = this.books.get(event.asset_id);
     if (previous?.cursor && next && previous.cursor.epoch === next.epoch && next.seq < previous.cursor.seq) {
@@ -105,6 +111,7 @@ export class Reconstructor {
     const groups = new Map();
     for (const [index, change] of event.price_changes.entries()) {
       const asset = this.checkAsset(change.asset_id, event.market);
+      if (asset.outcome !== BOOK_OUTCOME) { this.counts.ignored_no_changes++; continue; }
       if (!groups.has(change.asset_id)) groups.set(change.asset_id, { asset, changes: [], firstIndex: index });
       groups.get(change.asset_id).changes.push(change);
     }
@@ -208,7 +215,11 @@ export async function reconstruct(inputDir, outputDir) {
   let crossed = 0;
   try {
     writeSync(csv, columns.join(',') + '\n');
-    const lines = createInterface({ input: createReadStream(join(inputDir, 'frames.jsonl')), crlfDelay: Infinity });
+    // Raw frames may be stored gzipped (frames.jsonl.gz) to keep the repository small.
+    const plain = join(inputDir, 'frames.jsonl');
+    const input = existsSync(plain) ? createReadStream(plain)
+      : createReadStream(`${plain}.gz`).pipe(createGunzip());
+    const lines = createInterface({ input, crlfDelay: Infinity });
     for await (const line of lines) {
       const frame = JSON.parse(line);
       if (frame.kind !== 'frame') continue;
@@ -240,9 +251,10 @@ export async function reconstruct(inputDir, outputDir) {
     closeSync(json);
     closeSync(csv);
   }
-  const summary = { input_dir: resolve(inputDir), assets_expected: assets.size, assets_reconstructed: outputAssets.size,
-    rows, crossed_rows: crossed, row_quality_flags: flagCounts, ...engine.counts,
-    missing_assets: [...assets.keys()].filter(id => !outputAssets.has(id)) };
+  const bookAssets = [...assets.values()].filter(a => a.outcome === BOOK_OUTCOME).map(a => a.asset_id);
+  const summary = { input_dir: resolve(inputDir), book_outcome: BOOK_OUTCOME, assets_expected: bookAssets.length,
+    assets_reconstructed: outputAssets.size, rows, crossed_rows: crossed, row_quality_flags: flagCounts, ...engine.counts,
+    missing_assets: bookAssets.filter(id => !outputAssets.has(id)) };
   writeFileSync(join(outputDir, 'reconstruction_summary.json'), JSON.stringify(summary, null, 2) + '\n', { flag: 'wx' });
   return summary;
 }

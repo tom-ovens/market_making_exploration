@@ -1,0 +1,656 @@
+{
+  "discovered_at": "2026-12-21T14:05:03.462Z",
+  "book_outcome": "Yes",
+  "matches": [
+    {
+      "id": "1556888",
+      "slug": "epl-che-ast-2026-12-21",
+      "title": "Chelsea FC vs. Aston Villa FC",
+      "start_time": "2026-12-21T20:00:00Z",
+      "markets": [
+        {
+          "id": "7803012",
+          "condition_id": "0x02bfd9b3ecf437bdd96a7def1cdef026e1000300000000000000000000000000",
+          "question": "Will Chelsea FC win on 2026-12-21?",
+          "group_item_title": "Chelsea FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1243596016281077341075231010628725202106849935740360368898871238496947798016",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1243596016281077341075231010628725202106849935740360368898871238496947798017",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7803013",
+          "condition_id": "0x02bfd9b3ecf437bdd96a7def1cdef026e1000300000000000000000000000100",
+          "question": "Will Chelsea FC vs. Aston Villa FC end in a draw?",
+          "group_item_title": "Draw (Chelsea FC vs. Aston Villa FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1243596016281077341075231010628725202106849935740360368898871238496947798272",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1243596016281077341075231010628725202106849935740360368898871238496947798273",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7803014",
+          "condition_id": "0x02bfd9b3ecf437bdd96a7def1cdef026e1000300000000000000000000000200",
+          "question": "Will Aston Villa FC win on 2026-12-21?",
+          "group_item_title": "Aston Villa FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1243596016281077341075231010628725202106849935740360368898871238496947798528",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1243596016281077341075231010628725202106849935740360368898871238496947798529",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1581999",
+      "slug": "epl-ast-lee-2026-12-26",
+      "title": "Aston Villa FC vs. Leeds United FC",
+      "start_time": "2026-12-26T12:30:00Z",
+      "markets": [
+        {
+          "id": "7899594",
+          "condition_id": "0x021683ae1a79dec472e3e7fb3ceaf7c35b000300000000000000000000000000",
+          "question": "Will Aston Villa FC win on 2026-12-26?",
+          "group_item_title": "Aston Villa FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "944405155182060949681279000597890134140622917235147813768276458069014085632",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "944405155182060949681279000597890134140622917235147813768276458069014085633",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7899595",
+          "condition_id": "0x021683ae1a79dec472e3e7fb3ceaf7c35b000300000000000000000000000100",
+          "question": "Will Aston Villa FC vs. Leeds United FC end in a draw?",
+          "group_item_title": "Draw (Aston Villa FC vs. Leeds United FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "944405155182060949681279000597890134140622917235147813768276458069014085888",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "944405155182060949681279000597890134140622917235147813768276458069014085889",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7899596",
+          "condition_id": "0x021683ae1a79dec472e3e7fb3ceaf7c35b000300000000000000000000000200",
+          "question": "Will Leeds United FC win on 2026-12-26?",
+          "group_item_title": "Leeds United FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "944405155182060949681279000597890134140622917235147813768276458069014086144",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "944405155182060949681279000597890134140622917235147813768276458069014086145",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1582589",
+      "slug": "epl-ips-bre-2026-12-26",
+      "title": "Ipswich Town FC vs. Brentford FC",
+      "start_time": "2026-12-26T15:00:00Z",
+      "markets": [
+        {
+          "id": "7904071",
+          "condition_id": "0x0291341c33c5fce403fc8d700982bf3eb1000300000000000000000000000000",
+          "question": "Will Ipswich Town FC win on 2026-12-26?",
+          "group_item_title": "Ipswich Town FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1161178172700312648279671677687742245533066874845912720284638479213867827200",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1161178172700312648279671677687742245533066874845912720284638479213867827201",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904072",
+          "condition_id": "0x0291341c33c5fce403fc8d700982bf3eb1000300000000000000000000000100",
+          "question": "Will Ipswich Town FC vs. Brentford FC end in a draw?",
+          "group_item_title": "Draw (Ipswich Town FC vs. Brentford FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1161178172700312648279671677687742245533066874845912720284638479213867827456",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1161178172700312648279671677687742245533066874845912720284638479213867827457",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904073",
+          "condition_id": "0x0291341c33c5fce403fc8d700982bf3eb1000300000000000000000000000200",
+          "question": "Will Brentford FC win on 2026-12-26?",
+          "group_item_title": "Brentford FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1161178172700312648279671677687742245533066874845912720284638479213867827712",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1161178172700312648279671677687742245533066874845912720284638479213867827713",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1582598",
+      "slug": "epl-tot-bou-2026-12-26",
+      "title": "Tottenham Hotspur FC vs. AFC Bournemouth",
+      "start_time": "2026-12-26T15:00:00Z",
+      "markets": [
+        {
+          "id": "7904082",
+          "condition_id": "0x02b56ad34ce167e68b9b2e87d01b420e3c000300000000000000000000000000",
+          "question": "Will Tottenham Hotspur FC win on 2026-12-26?",
+          "group_item_title": "Tottenham Hotspur FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1225162297649387668882445313296326204508626916002873836548269305641379561472",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1225162297649387668882445313296326204508626916002873836548269305641379561473",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904083",
+          "condition_id": "0x02b56ad34ce167e68b9b2e87d01b420e3c000300000000000000000000000100",
+          "question": "Will Tottenham Hotspur FC vs. AFC Bournemouth end in a draw?",
+          "group_item_title": "Draw (Tottenham Hotspur FC vs. AFC Bournemouth)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1225162297649387668882445313296326204508626916002873836548269305641379561728",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1225162297649387668882445313296326204508626916002873836548269305641379561729",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904084",
+          "condition_id": "0x02b56ad34ce167e68b9b2e87d01b420e3c000300000000000000000000000200",
+          "question": "Will AFC Bournemouth win on 2026-12-26?",
+          "group_item_title": "AFC Bournemouth",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1225162297649387668882445313296326204508626916002873836548269305641379561984",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1225162297649387668882445313296326204508626916002873836548269305641379561985",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1582599",
+      "slug": "epl-eve-sun-2026-12-26",
+      "title": "Everton FC vs. Sunderland AFC",
+      "start_time": "2026-12-26T15:00:00Z",
+      "markets": [
+        {
+          "id": "7904085",
+          "condition_id": "0x02660046a7e8ef02797c91737d0c54dca1000300000000000000000000000000",
+          "question": "Will Everton FC win on 2026-12-26?",
+          "group_item_title": "Everton FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1084846002653170725608234417879159284872862592974336493589090535007819137024",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1084846002653170725608234417879159284872862592974336493589090535007819137025",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904086",
+          "condition_id": "0x02660046a7e8ef02797c91737d0c54dca1000300000000000000000000000100",
+          "question": "Will Everton FC vs. Sunderland AFC end in a draw?",
+          "group_item_title": "Draw (Everton FC vs. Sunderland AFC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1084846002653170725608234417879159284872862592974336493589090535007819137280",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1084846002653170725608234417879159284872862592974336493589090535007819137281",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904087",
+          "condition_id": "0x02660046a7e8ef02797c91737d0c54dca1000300000000000000000000000200",
+          "question": "Will Sunderland AFC win on 2026-12-26?",
+          "group_item_title": "Sunderland AFC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1084846002653170725608234417879159284872862592974336493589090535007819137536",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1084846002653170725608234417879159284872862592974336493589090535007819137537",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1582600",
+      "slug": "epl-ful-bri-2026-12-26",
+      "title": "Fulham FC vs. Brighton & Hove Albion FC",
+      "start_time": "2026-12-26T15:00:00Z",
+      "markets": [
+        {
+          "id": "7904088",
+          "condition_id": "0x02bd50974a11b9613789af41763b7df239000300000000000000000000000000",
+          "question": "Will Fulham FC win on 2026-12-26?",
+          "group_item_title": "Fulham FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1239116010869738271508182150219741050319862547867948987545780264332024610816",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1239116010869738271508182150219741050319862547867948987545780264332024610817",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904089",
+          "condition_id": "0x02bd50974a11b9613789af41763b7df239000300000000000000000000000100",
+          "question": "Will Fulham FC vs. Brighton & Hove Albion FC end in a draw?",
+          "group_item_title": "Draw (Fulham FC vs. Brighton & Hove Albion FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1239116010869738271508182150219741050319862547867948987545780264332024611072",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1239116010869738271508182150219741050319862547867948987545780264332024611073",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7904090",
+          "condition_id": "0x02bd50974a11b9613789af41763b7df239000300000000000000000000000200",
+          "question": "Will Brighton & Hove Albion FC win on 2026-12-26?",
+          "group_item_title": "Brighton & Hove Albion FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1239116010869738271508182150219741050319862547867948987545780264332024611328",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1239116010869738271508182150219741050319862547867948987545780264332024611329",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1582964",
+      "slug": "epl-hul-liv-2026-12-26",
+      "title": "Hull City AFC vs. Liverpool FC",
+      "start_time": "2026-12-26T17:30:00Z",
+      "markets": [
+        {
+          "id": "7906364",
+          "condition_id": "0x0274fa41b3f1775e57c35ca75f459c638d000300000000000000000000000000",
+          "question": "Will Hull City AFC win on 2026-12-26?",
+          "group_item_title": "Hull City AFC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1111307164614290040793870950136910544279371128983467248334815577603603169280",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1111307164614290040793870950136910544279371128983467248334815577603603169281",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7906365",
+          "condition_id": "0x0274fa41b3f1775e57c35ca75f459c638d000300000000000000000000000100",
+          "question": "Will Hull City AFC vs. Liverpool FC end in a draw?",
+          "group_item_title": "Draw (Hull City AFC vs. Liverpool FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1111307164614290040793870950136910544279371128983467248334815577603603169536",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1111307164614290040793870950136910544279371128983467248334815577603603169537",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7906366",
+          "condition_id": "0x0274fa41b3f1775e57c35ca75f459c638d000300000000000000000000000200",
+          "question": "Will Liverpool FC win on 2026-12-26?",
+          "group_item_title": "Liverpool FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1111307164614290040793870950136910544279371128983467248334815577603603169792",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1111307164614290040793870950136910544279371128983467248334815577603603169793",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1583758",
+      "slug": "epl-new-mac-2026-12-26",
+      "title": "Newcastle United FC vs. Manchester City FC",
+      "start_time": "2026-12-26T20:00:00Z",
+      "markets": [
+        {
+          "id": "7909052",
+          "condition_id": "0x02f995061480828c01525cf1afc6acfb21000300000000000000000000000000",
+          "question": "Will Newcastle United FC win on 2026-12-26?",
+          "group_item_title": "Newcastle United FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1345599140420814031698883637682130666570034791301749480637948505089430781952",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1345599140420814031698883637682130666570034791301749480637948505089430781953",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7909053",
+          "condition_id": "0x02f995061480828c01525cf1afc6acfb21000300000000000000000000000100",
+          "question": "Will Newcastle United FC vs. Manchester City FC end in a draw?",
+          "group_item_title": "Draw (Newcastle United FC vs. Manchester City FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1345599140420814031698883637682130666570034791301749480637948505089430782208",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1345599140420814031698883637682130666570034791301749480637948505089430782209",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7909054",
+          "condition_id": "0x02f995061480828c01525cf1afc6acfb21000300000000000000000000000200",
+          "question": "Will Manchester City FC win on 2026-12-26?",
+          "group_item_title": "Manchester City FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1345599140420814031698883637682130666570034791301749480637948505089430782464",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1345599140420814031698883637682130666570034791301749480637948505089430782465",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1587016",
+      "slug": "epl-cov-che-2026-12-27",
+      "title": "Coventry City FC vs. Chelsea FC",
+      "start_time": "2026-12-27T14:00:00Z",
+      "markets": [
+        {
+          "id": "7923690",
+          "condition_id": "0x02eaa661e201325f7dd47d3314a43709ab000300000000000000000000000000",
+          "question": "Will Coventry City FC win on 2026-12-27?",
+          "group_item_title": "Coventry City FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1319216239134138896615389984571352070200329427137843147292939631960497586176",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1319216239134138896615389984571352070200329427137843147292939631960497586177",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7923691",
+          "condition_id": "0x02eaa661e201325f7dd47d3314a43709ab000300000000000000000000000100",
+          "question": "Will Coventry City FC vs. Chelsea FC end in a draw?",
+          "group_item_title": "Draw (Coventry City FC vs. Chelsea FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1319216239134138896615389984571352070200329427137843147292939631960497586432",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1319216239134138896615389984571352070200329427137843147292939631960497586433",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7923692",
+          "condition_id": "0x02eaa661e201325f7dd47d3314a43709ab000300000000000000000000000200",
+          "question": "Will Chelsea FC win on 2026-12-27?",
+          "group_item_title": "Chelsea FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1319216239134138896615389984571352070200329427137843147292939631960497586688",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1319216239134138896615389984571352070200329427137843147292939631960497586689",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1587419",
+      "slug": "epl-mun-not-2026-12-27",
+      "title": "Manchester United FC vs. Nottingham Forest FC",
+      "start_time": "2026-12-27T16:30:00Z",
+      "markets": [
+        {
+          "id": "7925716",
+          "condition_id": "0x02a766f848b8a8bbd4fccf26bb1e51185b000300000000000000000000000000",
+          "question": "Will Manchester United FC win on 2026-12-27?",
+          "group_item_title": "Manchester United FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1200399828837118405056838557272773747992783766496166398665077218257802362880",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1200399828837118405056838557272773747992783766496166398665077218257802362881",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7925717",
+          "condition_id": "0x02a766f848b8a8bbd4fccf26bb1e51185b000300000000000000000000000100",
+          "question": "Will Manchester United FC vs. Nottingham Forest FC end in a draw?",
+          "group_item_title": "Draw (Manchester United FC vs. Nottingham Forest FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1200399828837118405056838557272773747992783766496166398665077218257802363136",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1200399828837118405056838557272773747992783766496166398665077218257802363137",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7925718",
+          "condition_id": "0x02a766f848b8a8bbd4fccf26bb1e51185b000300000000000000000000000200",
+          "question": "Will Nottingham Forest FC win on 2026-12-27?",
+          "group_item_title": "Nottingham Forest FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1200399828837118405056838557272773747992783766496166398665077218257802363392",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1200399828837118405056838557272773747992783766496166398665077218257802363393",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1588108",
+      "slug": "epl-cry-ars-2026-12-27",
+      "title": "Crystal Palace FC vs. Arsenal FC",
+      "start_time": "2026-12-27T19:00:00Z",
+      "markets": [
+        {
+          "id": "7929277",
+          "condition_id": "0x02eec53f2097b0c508a8634cea4f863368000300000000000000000000000000",
+          "question": "Will Crystal Palace FC win on 2026-12-27?",
+          "group_item_title": "Crystal Palace FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1326496644523141207073729577492564624836469972637674421400272723650881257472",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1326496644523141207073729577492564624836469972637674421400272723650881257473",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7929278",
+          "condition_id": "0x02eec53f2097b0c508a8634cea4f863368000300000000000000000000000100",
+          "question": "Will Crystal Palace FC vs. Arsenal FC end in a draw?",
+          "group_item_title": "Draw (Crystal Palace FC vs. Arsenal FC)",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1326496644523141207073729577492564624836469972637674421400272723650881257728",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1326496644523141207073729577492564624836469972637674421400272723650881257729",
+              "outcome": "No"
+            }
+          ]
+        },
+        {
+          "id": "7929279",
+          "condition_id": "0x02eec53f2097b0c508a8634cea4f863368000300000000000000000000000200",
+          "question": "Will Arsenal FC win on 2026-12-27?",
+          "group_item_title": "Arsenal FC",
+          "version": "v2",
+          "assets": [
+            {
+              "asset_id": "1326496644523141207073729577492564624836469972637674421400272723650881257984",
+              "outcome": "Yes"
+            },
+            {
+              "asset_id": "1326496644523141207073729577492564624836469972637674421400272723650881257985",
+              "outcome": "No"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

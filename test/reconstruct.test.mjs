@@ -69,3 +69,16 @@ test('compares later snapshots to the previous state at the same sequence', () =
   assert.deepEqual(engine.snapshot(changed, ctx).quality_flags, ['snapshot_disagreement']);
   assert.equal(engine.counts.same_sequence_snapshot_mismatches, 1);
 });
+
+test('reconstructs only Yes books and ignores No snapshots and changes', () => {
+  const engine = new Reconstructor(new Map([['a', asset], ['b', { asset_id: 'b', condition_id: 'm', outcome: 'No' }]]));
+  engine.changeConnection(1);
+  engine.snapshot(snapshot(), ctx);
+  assert.equal(engine.snapshot({ ...snapshot(), asset_id: 'b' }, ctx), null);
+  const event = change(11, 'BUY', '0.4', '5');
+  event.price_changes.push({ asset_id: 'b', epoch: 'e', seq: 11, side: 'SELL', price: '0.6', size: '5' });
+  const rows = engine.update(event, ctx);
+  assert.deepEqual(rows.map(r => r.asset_id), ['a']);
+  assert.equal(engine.counts.ignored_no_snapshots, 1);
+  assert.equal(engine.counts.ignored_no_changes, 1);
+});

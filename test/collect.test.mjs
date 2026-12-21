@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countFrame, selectMatches } from '../collect.mjs';
+import { countFrame, filterFrame, newFilterStats, selectMatches } from '../collect.mjs';
 
 const market = (id, version = 'v2') => ({
   id, version, sportsMarketType: 'moneyline', active: true, closed: false,
@@ -39,4 +39,33 @@ test('counts batched snapshots and updates without altering raw event values', (
   assert.deepEqual(counts, { book: 2, price_change: 1, last_trade_price: 1 });
   assert.deepEqual([...snapshots], ['1', '2']);
   assert.throws(() => countFrame('invalid', counts, snapshots), SyntaxError);
+});
+
+const yesChange = (seq, side, price, size) => ({ asset_id: 'y', epoch: 'e', seq, side, price, size });
+const noChange = (seq, side, price, size) => ({ asset_id: 'n', epoch: 'e', seq, side, price, size });
+
+test('drops No books and mirrored No changes but keeps trades for both outcomes', () => {
+  const noToYes = new Map([['n', 'y']]);
+  const stats = newFilterStats();
+  const trade = { event_type: 'last_trade_price', asset_id: 'n', price: '0.88' };
+  const raw = JSON.stringify([
+    { event_type: 'book', asset_id: 'y', bids: [] }, { event_type: 'book', asset_id: 'n', bids: [] }, trade,
+    { event_type: 'price_change', market: 'm', price_changes: [yesChange(5, 'BUY', '0.24', '10'), noChange(5, 'SELL', '0.76', '10')] },
+  ]);
+  const kept = JSON.parse(filterFrame(raw, noToYes, stats));
+  assert.deepEqual(kept.map(e => e.asset_id ?? e.price_changes.map(c => c.asset_id).join()), ['y', 'n', 'y']);
+  assert.deepEqual(kept[1], trade);
+  assert.deepEqual(stats, { no_books_dropped: 1, no_changes_dropped: 1, unmirrored_changes: 0 });
+});
+
+test('keeps untouched frames verbatim, drops No-only frames and counts unmirrored changes', () => {
+  const noToYes = new Map([['n', 'y']]);
+  const stats = newFilterStats();
+  const untouched = '{"event_type":"last_trade_price","asset_id":"n","price":"0.88"}';
+  assert.equal(filterFrame(untouched, noToYes, stats), untouched);
+  assert.equal(filterFrame('PONG', noToYes, stats), 'PONG');
+  assert.equal(filterFrame('{"event_type":"book","asset_id":"n"}', noToYes, stats), null);
+  const lopsided = { event_type: 'price_change', market: 'm', price_changes: [yesChange(6, 'BUY', '0.24', '10'), noChange(6, 'SELL', '0.75', '10')] };
+  assert.equal(JSON.parse(filterFrame(JSON.stringify(lopsided), noToYes, stats)).price_changes.length, 1);
+  assert.equal(stats.unmirrored_changes, 2);
 });
