@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countFrame, filterFrame, newFilterStats, selectMatches } from '../collect.mjs';
+import { countFrame, filterFrame, newFilterStats, parseDuration, selectMatches } from '../collect.mjs';
 
 const market = (id, version = 'v2') => ({
   id, version, sportsMarketType: 'moneyline', active: true, closed: false,
@@ -68,4 +68,13 @@ test('keeps untouched frames verbatim, drops No-only frames and counts unmirrore
   const lopsided = { event_type: 'price_change', market: 'm', price_changes: [yesChange(6, 'BUY', '0.24', '10'), noChange(6, 'SELL', '0.75', '10')] };
   assert.equal(JSON.parse(filterFrame(JSON.stringify(lopsided), noToYes, stats)).price_changes.length, 1);
   assert.equal(stats.unmirrored_changes, 2);
+});
+
+test('reads a duration in seconds or an end time with an offset', () => {
+  const now = Date.parse('2026-12-21T18:40:00Z');
+  assert.equal(parseDuration(undefined, now), 300);
+  assert.equal(parseDuration('30', now), 30);
+  assert.equal(parseDuration('2026-12-22T00:00:00+01:00', now), 4 * 3600 + 20 * 60);
+  assert.throws(() => parseDuration('2026-12-21T00:00:00+01:00', now), /future end time/);
+  assert.throws(() => parseDuration('-5', now), /positive/);
 });

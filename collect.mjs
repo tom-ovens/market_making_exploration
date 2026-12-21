@@ -1,4 +1,5 @@
 import { createReadStream, createWriteStream, mkdirSync, openSync, writeSync, closeSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { join } from 'node:path';
@@ -132,7 +133,47 @@ export function countFrame(raw, counts, snapshots) {
   }
 }
 
-async function collect(matches, output, durationSeconds) {
+// Capture length from the command line: a number of seconds, or an end time such as 2026-12-22T00:00:00+01:00.
+export function parseDuration(arg, now = Date.now()) {
+  if (arg === undefined) return 300;
+  const seconds = /^\d+(\.\d+)?$/.test(arg) ? Number(arg) : (Date.parse(arg) - now) / 1000;
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new Error('Give a positive number of seconds or a future end time with a UTC offset, e.g. 2026-12-22T00:00:00+01:00');
+  }
+  return seconds;
+}
+
+// On Windows, ask the OS to keep the system and the display awake for as long as this process runs. The
+// display matters on Modern Standby laptops: when the screen turns off after the idle timeout, the PC enters
+// standby and suspends desktop programs. A PowerShell helper calls SetThreadExecutionState and waits for this
+// process to exit, which releases the request; nothing in the power settings is changed.
+export function keepAwake() {
+  if (process.platform !== 'win32') return Promise.resolve({ active: false, reason: 'not Windows' });
+  const script = [
+    "$sig = '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint esFlags);'",
+    '$api = Add-Type -MemberDefinition $sig -Name Power -Namespace KeepAwake -PassThru',
+    '# ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED',
+    "if ($api::SetThreadExecutionState(0x80000003) -eq 0) { Write-Output 'failed'; exit 1 }",
+    "Write-Output 'awake'",
+    `Wait-Process -Id ${process.pid}`,
+  ].join('\n');
+  return new Promise(resolve => {
+    let child;
+    try {
+      child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+        { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    } catch (error) { return resolve({ active: false, reason: error.message }); }
+    const timer = setTimeout(() => resolve({ active: false, reason: 'helper did not answer' }), 20000);
+    child.on('error', error => { clearTimeout(timer); resolve({ active: false, reason: error.message }); });
+    child.stdout.on('data', data => {
+      clearTimeout(timer);
+      resolve(String(data).includes('awake') ? { active: true, pid: child.pid } : { active: false, reason: String(data).trim() });
+    });
+    child.unref();
+  });
+}
+
+async function collect(matches, output, durationSeconds, awake = { active: false }) {
   const assets = matches.flatMap(e => e.markets.flatMap(m => m.assets.map(a => a.asset_id)));
   if (!assets.length) throw new Error('No open match-result assets found');
   const bookAssets = matches.flatMap(e => e.markets.flatMap(m => m.assets.filter(a => a.outcome === BOOK_OUTCOME)
@@ -157,7 +198,9 @@ async function collect(matches, output, durationSeconds) {
   let retry;
   let connectTimeout;
   let endTimer;
+  let watchdog;
   let completed = false;
+  const suspensions = [];
   const start = Date.now();
   const end = start + durationSeconds * 1000;
   const write = record => writeSync(fd, `${JSON.stringify(record)}\n`);
@@ -172,16 +215,18 @@ async function collect(matches, output, durationSeconds) {
       clearTimeout(retry);
       clearTimeout(connectTimeout);
       clearTimeout(endTimer);
+      clearInterval(watchdog);
       try {
         if (ws && ws.readyState < WebSocket.CLOSING) ws.close();
         const missing = bookAssets.filter(id => !allSnapshots.has(id));
-        status('capture_end', { counts, missing_initial_snapshots: missing, reconnects, errors, no_side_filter: filterStats });
+        status('capture_end', { counts, missing_initial_snapshots: missing, reconnects, errors, no_side_filter: filterStats,
+          suspensions });
         closeSync(fd);
         const summary = { started_at: new Date(start).toISOString(), ended_at: new Date().toISOString(),
           requested_duration_seconds: durationSeconds, connections: connection, reconnects, errors,
           counts, assets: assets.length, book_outcome: BOOK_OUTCOME, book_assets: bookAssets.length,
           assets_with_snapshot: bookAssets.length - missing.length, missing_initial_snapshots: missing,
-          no_side_filter: filterStats, connection_details: connectionDetails.map(detail => ({
+          no_side_filter: filterStats, keep_awake: awake, suspensions, connection_details: connectionDetails.map(detail => ({
             connection: detail.connection, subscribed: detail.subscribed,
             missing_snapshots: bookAssets.filter(id => !detail.snapshots.has(id)),
           })) };
@@ -253,17 +298,31 @@ async function collect(matches, output, durationSeconds) {
       });
     }
     try {
-      status('capture_start', { requested_duration_seconds: durationSeconds });
+      status('capture_start', { requested_duration_seconds: durationSeconds, keep_awake: awake });
       endTimer = setTimeout(() => finish(), durationSeconds * 1000);
+      // If the computer slept anyway (lid closed, power button), timers stop; on waking the clock has jumped.
+      // Record the gap and reconnect, so the books restart from fresh snapshots instead of stale state.
+      let lastTick = Date.now();
+      watchdog = setInterval(() => {
+        const now = Date.now();
+        if (now - lastTick > 30000) {
+          errors++;
+          suspensions.push({ from: new Date(lastTick).toISOString(), to: new Date(now).toISOString(),
+            seconds: Math.round((now - lastTick) / 1000) });
+          status('suspended', { seconds: Math.round((now - lastTick) / 1000) });
+          if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+        }
+        lastTick = now;
+      }, 5000);
       connect();
     } catch (error) { finish(error); }
   });
 }
 
 async function main() {
-  const duration = Number(process.argv[2] ?? 300);
-  if (!Number.isFinite(duration) || duration <= 0) throw new Error('Duration must be a positive number of seconds');
+  parseDuration(process.argv[2]); // validate before discovery
   const { matches, warnings } = await discover();
+  const duration = parseDuration(process.argv[2]); // an end time counts from after discovery
   for (const warning of warnings) console.error(`WARNING: ${warning}`);
   const assets = matches.flatMap(e => e.markets.flatMap(m => m.assets));
   if (!assets.length) throw new Error('No open match-result assets found');
@@ -271,8 +330,11 @@ async function main() {
   mkdirSync('data', { recursive: true });
   mkdirSync(output, { recursive: false });
   writeFileSync(join(output, 'markets.json'), `${JSON.stringify({ discovered_at: new Date().toISOString(), book_outcome: BOOK_OUTCOME, matches, warnings }, null, 2)}\n`, { flag: 'wx' });
-  console.log(`Capturing ${matches.length} matches, ${assets.length} assets for ${duration}s in ${output}`);
-  const summary = await collect(matches, output, duration);
+  const awake = await keepAwake();
+  console.log(awake.active ? 'Keeping the computer awake while capturing' : `WARNING: could not keep the computer awake (${awake.reason})`);
+  console.log(`Capturing ${matches.length} matches, ${assets.length} assets for ${Math.round(duration)}s ` +
+    `(until ${new Date(Date.now() + duration * 1000).toISOString()}) in ${output}`);
+  const summary = await collect(matches, output, duration, awake);
   console.log(JSON.stringify(summary, null, 2));
   // Compressed copy for version control; the uncompressed frames.jsonl is git-ignored.
   const frames = join(output, 'frames.jsonl');

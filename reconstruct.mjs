@@ -194,7 +194,8 @@ function csvRow(row) {
   }).join(',') + '\n';
 }
 
-export async function reconstruct(inputDir, outputDir) {
+// Asset metadata from a capture's markets.json, keyed by asset ID (both outcomes).
+export function loadAssets(inputDir) {
   const manifest = JSON.parse(readFileSync(join(inputDir, 'markets.json'), 'utf8'));
   const assets = new Map();
   for (const match of manifest.matches) for (const market of match.markets) for (const asset of market.assets) {
@@ -204,6 +205,18 @@ export async function reconstruct(inputDir, outputDir) {
       asset_id: asset.asset_id, outcome: asset.outcome });
   }
   if (!assets.size) throw new Error('No assets in manifest');
+  return assets;
+}
+
+// Lines of a capture's frames.jsonl, or of frames.jsonl.gz when the uncompressed file is absent.
+export function frameLines(inputDir) {
+  const plain = join(inputDir, 'frames.jsonl');
+  const input = existsSync(plain) ? createReadStream(plain) : createReadStream(`${plain}.gz`).pipe(createGunzip());
+  return createInterface({ input, crlfDelay: Infinity });
+}
+
+export async function reconstruct(inputDir, outputDir) {
+  const assets = loadAssets(inputDir);
   mkdirSync(outputDir);
   const json = openSync(join(outputDir, 'book_states.jsonl'), 'wx');
   const csv = openSync(join(outputDir, 'top_of_book.csv'), 'wx');
@@ -215,12 +228,7 @@ export async function reconstruct(inputDir, outputDir) {
   let crossed = 0;
   try {
     writeSync(csv, columns.join(',') + '\n');
-    // Raw frames may be stored gzipped (frames.jsonl.gz) to keep the repository small.
-    const plain = join(inputDir, 'frames.jsonl');
-    const input = existsSync(plain) ? createReadStream(plain)
-      : createReadStream(`${plain}.gz`).pipe(createGunzip());
-    const lines = createInterface({ input, crlfDelay: Infinity });
-    for await (const line of lines) {
+    for await (const line of frameLines(inputDir)) {
       const frame = JSON.parse(line);
       if (frame.kind !== 'frame') continue;
       if (!Number.isSafeInteger(frame.frame_seq) || frame.frame_seq !== lastFrame + 1) throw new Error('Invalid frame sequence');

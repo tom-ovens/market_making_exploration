@@ -39,3 +39,67 @@ Rows are ordered by `frame_seq`, `event_index`, then `change_index` (the first c
 The reconstruction starts at the first snapshot for each asset, replaces level sizes rather than adding them, and discards previous state on reconnect. A same-epoch backward sequence is ignored; jumps, epoch changes, missing cursors and disagreements with reported best quotes are flagged and remain flagged until a snapshot. Later snapshots at the same cursor are compared to prior full depth; disagreement is flagged. Snapshot cursors that advance are counted, but cannot prove what happened between events. `quality_flags` identify observed issues, not proof of completeness: initial snapshots may be cached, sequence semantics and clock alignment matter, and missing events or feed errors cannot always be detected. Last-trade prices are not used to mutate the book. Feed updates may include linked Yes/No liquidity; don't treat both as independent flow.
 
 References: [Market channel](https://docs.polymarket.com/api-reference/wss/market), [market discovery](https://docs.polymarket.com/market-data/discover-markets), [V2 asset identifiers](https://docs.polymarket.com/migrate/polymarket-v2/api-integrations).
+
+## Backtesting
+
+```powershell
+node backtest.mjs data\epl-2026-12-20T12-14-02-650Z offset=0 size=100 max_inventory=500 latency_ms=250 stop_before_kickoff_s=0
+```
+
+All parameters are optional; the values above are the defaults. Results go to `<capture>/backtests/<label>/`: `summary.json` (totals and per-market results) and `fills.csv` (one row per simulated fill). Both are git-ignored and can be regenerated.
+
+The backtester replays the capture in order, rebuilds the Yes books, and simulates our own resting limit orders on every Yes book. Our orders are virtual: they are not in the recorded book, so they cannot change what other traders did.
+
+**Strategy** (`strategies.mjs`, `quoteAtTouch`): quote `size` shares at the best bid and best ask, or `offset` ticks behind them. Re-quote after every book update or fill. Stop adding to a side once the position would exceed `max_inventory` shares. Stop quoting at kickoff (or `stop_before_kickoff_s` seconds before it). Keeping the same price keeps the order and its queue position; any other change cancels it and places a new order at the back of the queue. A negative Yes position is equivalent to holding No.
+
+**Fill model.** An order is filled at its own limit price, in one of three ways:
+- `queue`: a trade prints at our price. It first consumes the displayed size that was ahead of us when we joined, and any excess fills us.
+- `through`: a trade prints at a worse price than ours. It would have hit us first.
+- `cross`: the book shows an opposite order at or through our price. On the exchange it would have matched us.
+
+Queue position: on joining, everything displayed at our price is ahead of us. Cancellations are assumed to come from behind us, so our queue estimate only shrinks when the whole level drops below it (pessimistic).
+
+**Latency.** Placements and cancels take effect `latency_ms` after the decision (default 250 ms). An order is fillable until its cancel arrives. An order that would cross the spread when it arrives is rejected (post-only).
+
+**Accounting.**
+- `spread_pnl`: the edge at fill, (mid − price) × size for buys and the opposite for sells.
+- `inventory_pnl`: everything else, i.e. the mark-to-mid change of the position.
+- `pnl`: cash plus final position × final mid.
+- `markout_Ns`: the mid N seconds after a fill compared with the fill price, per share. Negative values mean the price moved against us (adverse selection).
+- Fees are taken as 0: every trade in the 2026-12-20 capture reports `fee_rate_bps` 0.
+
+**Limits.**
+- Data and gaps: L2 data only, with no individual orders. Trades reported by the feed may be incomplete. After a reconnect, our orders are dropped and no fills are assumed during the gap.
+- Order handling: the queue model ignores hidden priority rules, our trades don't affect anyone else's behaviour, and there is no minimum order size or tick-size change.
+- Sample: results from one 2-hour sample are dominated by noise.
+
+## Python backtester and notebooks
+
+`mm/` is a Python port of the backtester. It gives exactly the same fills as `backtest.mjs`; this was checked on the 2-hour capture at 0 and 250 ms latency, and with quoting continued after kickoff. Use it for analysis in notebooks. Requires Python 3.10+ and `pip install -r requirements.txt`.
+
+```python
+from mm import load_events, run_backtest, quote_at_touch
+capture = load_events('data/epl-2026-12-20T12-14-02-650Z')   # parse the capture once (~5 s)
+result = run_backtest(capture, quote_at_touch(size=100), latency_ms=250)   # ~3 s per run
+```
+
+- **`result.summary()`:** the totals.
+- **`result.markets`, `result.fills`, `result.tops`:** pandas tables with one row per market, per fill, and per book update.
+- **`result.equity()` and `result.equity_by_market()`:** PnL over time; `equity()` also splits it into spread and inventory PnL.
+- **`result.markout_curve()`:** average markout per share by horizon and fill reason.
+
+`mm/liquidity.py` measures liquidity:
+- `sample_books(capture)` reads every Yes book on a fixed 5-second clock (spread, size at best, depth within 5¢ of the mid, whole book in USD).
+- `trades(capture)` lists every trade, with its dollar volume at the price of the token actually traded.
+- `market_table` gives per-market totals, and `phase_table` compares pre-match, the last 15 minutes before kickoff and in-play, per minute of observed data.
+
+`load_events` also detects data gaps: no message at all, not even a heartbeat reply, for over 30 seconds. They are listed in `capture.gaps` and excluded from the liquidity measures. The 2026-12-20 2-hour capture has one, from 13:16 to 13:45 UTC: the PC went into standby, and the collector could not notice because its timers were suspended too. Keep the computer awake during captures.
+
+A strategy is any function `strategy(ctx) -> (bid, ask)` returning `Quote(price, size)` or `None` for each side; see `mm/strategies.py`.
+
+Notebooks:
+- `notebooks/01_baseline_touch.ipynb` walks through the baseline: PnL over time, PnL per market, one market with its fills, markouts, parameter sweeps, and a template for writing your own strategy.
+- `notebooks/02_liquidity.ipynb` explores liquidity: data coverage, displayed depth vs traded volume per market and in total, totals over time, and pre-match vs last 15 minutes vs in-play for the matches that kicked off during the capture.
+- `notebooks/03_liquidity_chelsea_villa.ipynb` runs the same analysis on the 21 December evening capture (3.3 h, no gaps), which covers Chelsea vs Aston Villa from 80 minutes before kickoff to the final whistle: prices, trades per minute and depth over the match, before vs during, per market, and in-play in 10-minute windows.
+
+Run the Python tests with `python -m unittest discover -s test`.
