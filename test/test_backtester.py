@@ -8,7 +8,7 @@ from mm.strategies import quote_at_touch
 
 
 def asset(start_time='2100-01-01T00:00:00Z'):
-    return Asset('y', 'Yes', 'm', '1', 'Will Q win on 2100-01-01?', 'M', 'm-2100-01-01', start_time)
+    return Asset('y', 'Yes', 'm', '1', 'Will Q win on 2100-01-01?', 'M', 'm-2100-01-01', start_time, True)
 
 
 def book(bids, asks):

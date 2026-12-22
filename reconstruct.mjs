@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { createGunzip } from 'node:zlib';
+import { constants as zlibConstants, createGunzip } from 'node:zlib';
+import { pipeline as streamPipeline } from 'node:stream';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -43,8 +44,10 @@ function cursor(event) {
   return { epoch: event.epoch, seq: event.seq };
 }
 
-// Only Yes books are reconstructed: the No book is its mirror (No level = 1 - price, same size, opposite side).
-export const BOOK_OUTCOME = 'Yes';
+// Only one book per market is reconstructed: the other outcome's book is its mirror (level at 1 - price,
+// same size, opposite side). The stored book is the asset marked book: true in markets.json; captures made
+// before that flag existed are Yes/No markets whose stored book is Yes. Below, "Yes" means the stored book.
+export const isBookAsset = asset => asset.book ?? asset.outcome === 'Yes';
 
 function decimalResult(value) {
   return Number(value.toFixed(12));
@@ -77,7 +80,7 @@ export class Reconstructor {
 
   snapshot(event, context) {
     const asset = this.checkAsset(event.asset_id, event.market);
-    if (asset.outcome !== BOOK_OUTCOME) { this.counts.ignored_no_snapshots++; return null; }
+    if (!isBookAsset(asset)) { this.counts.ignored_no_snapshots++; return null; }
     const next = cursor(event);
     const previous = this.books.get(event.asset_id);
     if (previous?.cursor && next && previous.cursor.epoch === next.epoch && next.seq < previous.cursor.seq) {
@@ -111,7 +114,7 @@ export class Reconstructor {
     const groups = new Map();
     for (const [index, change] of event.price_changes.entries()) {
       const asset = this.checkAsset(change.asset_id, event.market);
-      if (asset.outcome !== BOOK_OUTCOME) { this.counts.ignored_no_changes++; continue; }
+      if (!isBookAsset(asset)) { this.counts.ignored_no_changes++; continue; }
       if (!groups.has(change.asset_id)) groups.set(change.asset_id, { asset, changes: [], firstIndex: index });
       groups.get(change.asset_id).changes.push(change);
     }
@@ -202,17 +205,31 @@ export function loadAssets(inputDir) {
     if (assets.has(asset.asset_id)) throw new Error(`Duplicate asset ${asset.asset_id}`);
     assets.set(asset.asset_id, { match: match.title, match_slug: match.slug, start_time: match.start_time,
       question: market.question, market_id: market.id, condition_id: market.condition_id,
-      asset_id: asset.asset_id, outcome: asset.outcome });
+      asset_id: asset.asset_id, outcome: asset.outcome, book: asset.book ?? asset.outcome === 'Yes' });
   }
   if (!assets.size) throw new Error('No assets in manifest');
   return assets;
 }
 
-// Lines of a capture's frames.jsonl, or of frames.jsonl.gz when the uncompressed file is absent.
-export function frameLines(inputDir) {
+// Lines of a capture's frames.jsonl, or of frames.jsonl.gz when the uncompressed file is absent. A gzip file
+// cut off by a crash (the live service flushes every few seconds) is read up to where it stops, and a last
+// line that was cut in the middle is dropped.
+export async function* frameLines(inputDir) {
   const plain = join(inputDir, 'frames.jsonl');
-  const input = existsSync(plain) ? createReadStream(plain) : createReadStream(`${plain}.gz`).pipe(createGunzip());
-  return createInterface({ input, crlfDelay: Infinity });
+  let input;
+  if (existsSync(plain)) input = createReadStream(plain);
+  else {
+    input = createGunzip({ finishFlush: zlibConstants.Z_SYNC_FLUSH });
+    streamPipeline(createReadStream(`${plain}.gz`), input, error => { if (error) input.destroy(error); });
+  }
+  let previous;
+  for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+    if (previous !== undefined) yield previous;
+    previous = line;
+  }
+  if (previous === undefined) return;
+  try { JSON.parse(previous); } catch { return; }
+  yield previous;
 }
 
 export async function reconstruct(inputDir, outputDir) {
@@ -259,8 +276,8 @@ export async function reconstruct(inputDir, outputDir) {
     closeSync(json);
     closeSync(csv);
   }
-  const bookAssets = [...assets.values()].filter(a => a.outcome === BOOK_OUTCOME).map(a => a.asset_id);
-  const summary = { input_dir: resolve(inputDir), book_outcome: BOOK_OUTCOME, assets_expected: bookAssets.length,
+  const bookAssets = [...assets.values()].filter(isBookAsset).map(a => a.asset_id);
+  const summary = { input_dir: resolve(inputDir), assets_expected: bookAssets.length,
     assets_reconstructed: outputAssets.size, rows, crossed_rows: crossed, row_quality_flags: flagCounts, ...engine.counts,
     missing_assets: bookAssets.filter(id => !outputAssets.has(id)) };
   writeFileSync(join(outputDir, 'reconstruction_summary.json'), JSON.stringify(summary, null, 2) + '\n', { flag: 'wx' });

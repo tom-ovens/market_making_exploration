@@ -1,0 +1,22 @@
+# Template: deploy/setup.sh fills in __USER__, __DIR__ and __NODE__ and installs it in /etc/systemd/system.
+[Unit]
+Description=Polymarket order-book capture (service.mjs)
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__
+EnvironmentFile=/etc/polymarket-capture.env
+ExecStart=__NODE__ service.mjs
+# Restart after a crash or a failed start; SIGTERM lets the service close its segments cleanly.
+Restart=always
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,20 +1,60 @@
-# Premier League order-book capture
+# Premier League and NBA order-book capture
 
-Collects public Polymarket match-result order books without placing orders or using credentials. Requires Node.js 22 or newer.
+Collects public Polymarket match-result order books (Premier League and NBA) without placing orders or using credentials. Requires Node.js 22 or newer.
 
 ```powershell
 node collect.mjs
 ```
 
-The default capture is 300 seconds; `node collect.mjs 30` captures for 30 seconds. Discovery happens before the timer starts. Run `node --test` for the focused tests.
+The default capture is 300 seconds; `node collect.mjs 30` captures for 30 seconds, and `node collect.mjs 2026-12-22T00:00:00+01:00` until that time. A second argument picks the league: `node collect.mjs 600 nba`. Discovery happens before the timer starts. For continuous capture on a server, see [Always-on capture on a server](#always-on-capture-on-a-server). Run `node --test` for the focused tests.
 
-Discovery pages through open Premier League events, selects main match events and their open `moneyline` markets, and subscribes to both Yes and No assets for home win, draw and away win. Other sports markets are excluded. The list is fixed at startup; newly opened markets are not added mid-capture. `markets.json` maps match, market, condition, outcome, and asset IDs and records discovery warnings.
+Discovery pages through open Premier League events, selects main match events and their open `moneyline` markets, and subscribes to both Yes and No assets for home win, draw and away win. For the NBA, each game has a single `moneyline` market whose two outcomes are the team names; spreads, totals and player props are excluded. Other sports markets are excluded. The list is fixed at startup; newly opened markets are not added mid-capture. `markets.json` maps match, market, condition, outcome, and asset IDs and records discovery warnings.
 
-**Only Yes books are stored.** Each No book is the mirror of its Yes book: a Yes bid (p, size) is a No ask (1 − p, size) and a Yes ask is a No bid. This was verified on the 2026-12-20 captures, with every level matching after every message. The collector still subscribes to both tokens, because trades are reported once, on whichever token traded. Before writing, it drops No `book` snapshots and No entries in `price_change` events, and keeps `last_trade_price` and all other messages for both outcomes. To put a No trade on the Yes side, a No BUY at p is a Yes SELL at 1 − p with the same size. For each dropped No change, the collector checks that a mirrored Yes change exists in the same event (same sequence, opposite side, same size, complementary price). Any change without one is counted as `unmirrored_changes` in `summary.json` under `no_side_filter`, and makes the run exit with an error.
+**Only one book per market is stored**: Yes for a Yes/No market (EPL), the first listed team for an NBA game. `markets.json` marks it with `"book": true` (captures made before that flag store Yes). Below, Yes means the stored book and No the other outcome. Each No book is the mirror of its Yes book: a Yes bid (p, size) is a No ask (1 − p, size) and a Yes ask is a No bid. This was verified on the 2026-12-20 captures, with every level matching after every message. The collector still subscribes to both tokens, because trades are reported once, on whichever token traded. Before writing, it drops No `book` snapshots and No entries in `price_change` events, and keeps `last_trade_price` and all other messages for both outcomes. To put a No trade on the Yes side, a No BUY at p is a Yes SELL at 1 − p with the same size. For each dropped No change, the collector checks that a mirrored Yes change exists in the same event (same sequence, opposite side, same size, complementary price). Any change without one is counted as `unmirrored_changes` in `summary.json` under `no_side_filter`, and makes the run exit with an error.
 
 Each run gets a separate folder under `data`. `frames.jsonl` stores each complete WebSocket message as its original `raw` string (or, when No book data was removed, the re-serialized remainder, marked `filtered: true`; frames left empty are not written), along with UTC `recv_ts`, monotonic nanoseconds, a frame sequence and connection number. A message may contain an array of events. It includes `book`, `price_change`, `last_trade_price`, other received messages and PONGs. Connection lifecycle records and `summary.json` document reconnects, errors, counts and assets missing a snapshot per connection. Ordering is by `frame_seq` and then array position; receive timestamps reflect local receipt, not exchange time.
 
 A reconnect creates a data gap: discard the preceding book state and wait for a fresh `book` for each asset. The capture cannot recover events missed before startup or during disconnects, and snapshots alone do not prove a gap-free feed. Check sequence fields when available. This is aggregated L2 data, not individual order history; `last_trade_price` contains only trade notifications delivered by the feed.
+
+## Always-on capture on a server
+
+`service.mjs` captures continuously, for as long as it runs. It keeps one WebSocket stream per league and cuts it into segments of about an hour. Each segment is an ordinary capture folder (`markets.json`, `frames.jsonl.gz`, `summary.json`), so the reconstruction, the backtesters and the notebooks read it unchanged:
+
+```
+data/live/<league>/<UTC day>/<league>-<start time>/
+```
+
+Every 5 minutes it asks Polymarket which games are open. A new segment starts when the current one is an hour old, or at once when new games appear, because a subscription cannot be extended. The new segment connects first, and the old one stops only once the new one has a snapshot of every book. So there is no hole between segments, only a few seconds that are in both. Games that finish are dropped at the next segment. The frames are written gzipped and flushed every 10 s: if the process dies, the current segment is readable up to its last flush and has no `summary.json`. Settings are environment variables, described at the top of `service.mjs`.
+
+Try it locally with short segments: `$env:SEGMENT_MINUTES=1; $env:CHECK_SECONDS=30; node service.mjs` (stop with Ctrl+C).
+
+**Installing on a server** (Ubuntu 22.04 or 24.04, 2 vCPU / 4 GB is plenty; rent it in a country where accessing Polymarket is allowed):
+
+```bash
+# as root on the server
+apt-get update && apt-get install -y git
+git clone https://github.com/tom-ovens/market_making_exploration.git /opt/market_making_exploration
+bash /opt/market_making_exploration/deploy/setup.sh
+```
+
+`deploy/setup.sh` installs Node.js 22 and chrony (clock sync), creates a `capture` user that owns the repository and the data, writes the settings to `/etc/polymarket-capture.env`, and installs and starts the `polymarket-capture` systemd service, which restarts by itself after a crash or a reboot. Useful commands:
+
+```bash
+journalctl -u polymarket-capture -f          # live log: segments, warnings, a status line every 5 minutes
+systemctl restart polymarket-capture         # after changing /etc/polymarket-capture.env
+cd /opt/market_making_exploration && sudo -u capture git pull && systemctl restart polymarket-capture   # update the code
+du -sh /opt/market_making_exploration/data/live/*                                                       # data size
+```
+
+**Monitoring**: create a free check on healthchecks.io (period 5 minutes), put its ping URL in `HEALTHCHECK_URL` in `/etc/polymarket-capture.env` and restart. The service pings it every 5 minutes, or pings `<url>/fail` when a league with open games received nothing for 60 s or less than 2 GB of disk is left. Healthchecks.io emails you on a failure or when the pings stop (server down).
+
+**Fetching the data** to this PC (Windows includes `scp`):
+
+```powershell
+scp -r root@<server-ip>:/opt/market_making_exploration/data/live/nba/2026-12-23 data/live/nba/
+```
+
+`data/live/` is git-ignored: a season is several GB, too much for git.
 
 ## Version control
 

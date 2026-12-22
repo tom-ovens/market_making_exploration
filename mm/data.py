@@ -2,19 +2,21 @@
 
 Parsing the raw frames is the slow part of a backtest (about half a minute for the 2-hour capture), so
 `load_events` does it once and returns a list of small tuples that `run_backtest` can replay many times.
-Only what the backtester needs is kept: Yes book snapshots and Yes price changes (the No book is its
-mirror), trades of both outcomes converted to the Yes book, and connection changes.
+Only what the backtester needs is kept: snapshots and price changes of the stored book of each market (the
+other outcome's book is its mirror), trades of both outcomes converted to the stored book, and connection
+changes. The stored book is Yes for a Yes/No market (EPL) and the first listed team for an NBA game; in
+the code below, "Yes" means the stored book and "No" the other outcome.
 """
 from __future__ import annotations
 
 import gzip
 import json
 import math
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-BOOK_OUTCOME = 'Yes'
 # The collector pings every 10 s and the server answers PONG, so a silence longer than this means data is
 # missing (e.g. the computer went to sleep), even if the connection was not reported as closed.
 SILENCE_GAP_S = 30.0
@@ -41,6 +43,7 @@ class Asset:
     match: str
     match_slug: str
     start_time: str
+    book: bool = False  # True for the outcome whose book is stored (one per market)
 
     @property
     def kickoff_ms(self) -> int:
@@ -48,7 +51,10 @@ class Asset:
 
     @property
     def label(self) -> str:
-        """Short market name, e.g. 'Sunderland AFC win' or 'Sunderland AFC vs. Crystal Palace FC draw'."""
+        """Short market name, e.g. 'Sunderland AFC win', 'Sunderland AFC vs. Crystal Palace FC draw', or for an
+        NBA game (outcomes are team names) 'Bulls win (Bulls vs. Hornets)'."""
+        if self.outcome not in ('Yes', 'No'):
+            return f'{self.outcome} win ({self.question})'
         text = self.question.removeprefix('Will ')
         text = text.rsplit(' on 20', 1)[0]
         return text.replace(' end in a draw', ' draw').rstrip('?')
@@ -65,19 +71,43 @@ def load_assets(capture_dir: str | Path) -> dict[str, Asset]:
                     raise ValueError(f"Duplicate asset {asset['asset_id']}")
                 assets[asset['asset_id']] = Asset(asset['asset_id'], asset['outcome'], market['condition_id'],
                                                   market['id'], market['question'], match['title'], match['slug'],
-                                                  match['start_time'])
+                                                  match['start_time'],
+                                                  asset.get('book', asset['outcome'] == 'Yes'))
     if not assets:
         raise ValueError('No assets in manifest')
     return assets
 
 
+def _gzip_lines(path: Path):
+    """Lines of a gzip file. A file cut off by a crash (the live service flushes every few seconds) is read up
+    to where it stops, and a last line cut in the middle is dropped."""
+    decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    pending = b''
+    with open(path, 'rb') as f:
+        while chunk := f.read(1 << 20):
+            pending += decompressor.decompress(chunk)
+            *lines, pending = pending.split(b'\n')
+            for line in lines:
+                yield line.decode('utf8')
+    pending += decompressor.flush()
+    *lines, pending = pending.split(b'\n')
+    for line in lines:
+        yield line.decode('utf8')
+    if pending and decompressor.eof:  # complete file without a final newline
+        yield pending.decode('utf8')
+
+
 def iter_frames(capture_dir: str | Path):
     """Records of frames.jsonl, or of frames.jsonl.gz when the uncompressed file is absent."""
     plain = Path(capture_dir) / 'frames.jsonl'
-    opener = open(plain, encoding='utf8') if plain.exists() else gzip.open(f'{plain}.gz', 'rt', encoding='utf8')
-    with opener as lines:
-        for line in lines:
-            yield json.loads(line)
+    if plain.exists():
+        with open(plain, encoding='utf8') as lines:
+            for line in lines:
+                yield json.loads(line)
+    else:
+        for line in _gzip_lines(Path(f'{plain}.gz')):
+            if line:
+                yield json.loads(line)
 
 
 @dataclass
@@ -85,7 +115,7 @@ class Capture:
     """A parsed capture, ready to be replayed by run_backtest."""
     directory: Path
     assets: dict[str, Asset]   # every asset, both outcomes
-    yes_assets: dict[str, Asset]  # Yes assets only: one per market, the books we trade
+    yes_assets: dict[str, Asset]  # stored-book assets only: one per market, the books we trade
     events: list[tuple]
     duration_s: float
     start_ms: int
@@ -113,7 +143,7 @@ class Capture:
 def load_events(capture_dir: str | Path) -> Capture:
     directory = Path(capture_dir)
     assets = load_assets(directory)
-    yes_by_condition = {a.condition_id: a for a in assets.values() if a.outcome == BOOK_OUTCOME}
+    yes_by_condition = {a.condition_id: a for a in assets.values() if a.book}
     events: list[tuple] = []
     start_ns = None
     start_ms = None
@@ -141,7 +171,7 @@ def load_events(capture_dir: str | Path) -> Capture:
             kind = event.get('event_type')
             if kind == 'book':
                 asset = assets.get(event['asset_id'])
-                if asset is None or asset.outcome != BOOK_OUTCOME:
+                if asset is None or not asset.book:
                     continue
                 bids = [(px(float(l['price'])), float(l['size'])) for l in event['bids']]
                 asks = [(px(float(l['price'])), float(l['size'])) for l in event['asks']]
@@ -152,7 +182,7 @@ def load_events(capture_dir: str | Path) -> Capture:
                     asset = assets.get(c['asset_id'])
                     if asset is None:
                         raise ValueError(f"Unknown asset {c['asset_id']}")
-                    if asset.outcome != BOOK_OUTCOME:
+                    if not asset.book:
                         continue
                     if c['side'] not in ('BUY', 'SELL'):
                         raise ValueError(f"Invalid side {c['side']}")
@@ -166,7 +196,7 @@ def load_events(capture_dir: str | Path) -> Capture:
                     continue
                 yes = yes_by_condition[asset.condition_id]
                 price = float(event['price'])
-                if asset.outcome == BOOK_OUTCOME:
+                if asset.book:
                     side, price = event['side'], px(price)
                 else:  # a No trade at p is the same trade on the Yes book at 1 - p, in the opposite direction
                     side, price = ('SELL' if event['side'] == 'BUY' else 'BUY'), px(1 - price)

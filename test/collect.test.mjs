@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countFrame, filterFrame, newFilterStats, parseDuration, selectMatches } from '../collect.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { LEAGUES, bookMaps, countFrame, filterFrame, gzipSink, newFilterStats, parseDuration, selectMatches } from '../collect.mjs';
+import { frameLines } from '../reconstruct.mjs';
+import { plan, segmentDir } from '../service.mjs';
 
 const market = (id, version = 'v2') => ({
   id, version, sportsMarketType: 'moneyline', active: true, closed: false,
@@ -15,7 +21,7 @@ test('selects only open match moneylines and both protocol-specific assets', () 
   const { matches, warnings } = selectMatches([event, other]);
   assert.equal(matches.length, 1);
   assert.deepEqual(matches[0].markets[1].assets, [
-    { asset_id: '22', outcome: 'Yes' }, { asset_id: '23', outcome: 'No' },
+    { asset_id: '22', outcome: 'Yes', book: true }, { asset_id: '23', outcome: 'No', book: false },
   ]);
   assert.equal(matches[0].markets.length, 3);
   assert.deepEqual(warnings, []);
@@ -26,6 +32,8 @@ test('flags partial games and rejects invalid assets', () => {
     market('1'), { ...market('2'), acceptingOrders: false }, market('3'),
   ] };
   assert.equal(selectMatches([event]).warnings.length, 1);
+  const finished = { ...event, markets: event.markets.map(m => ({ ...m, acceptingOrders: false })) };
+  assert.deepEqual(selectMatches([finished]), { matches: [], warnings: [] });
   assert.throws(() => selectMatches([{ ...event, markets: [{ ...market('1'), positionIds: ['bad', '2'] }] }]), /Invalid outcomes/);
 });
 
@@ -77,4 +85,57 @@ test('reads a duration in seconds or an end time with an offset', () => {
   assert.equal(parseDuration('2026-12-22T00:00:00+01:00', now), 4 * 3600 + 20 * 60);
   assert.throws(() => parseDuration('2026-12-21T00:00:00+01:00', now), /future end time/);
   assert.throws(() => parseDuration('-5', now), /positive/);
+});
+
+test('selects NBA game moneylines and stores the first team\'s book', () => {
+  const game = { id: '9', slug: 'nba-chi-cha-2026-12-23', active: true, closed: false, title: 'Bulls vs. Hornets', markets: [
+    { ...market('7', 'v1'), outcomes: '["Bulls", "Hornets"]' }, { ...market('8', 'v1'), sportsMarketType: 'spreads' },
+  ] };
+  const season = { ...game, slug: 'nba-2027-champion' };
+  const { matches, warnings } = selectMatches([game, season], LEAGUES.nba);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(matches[0].markets.map(m => m.assets), [[
+    { asset_id: '72', outcome: 'Bulls', book: true }, { asset_id: '73', outcome: 'Hornets', book: false },
+  ]]);
+  assert.deepEqual(bookMaps(matches), { assets: ['72', '73'], bookAssets: ['72'], noToYes: new Map([['73', '72']]) });
+  assert.equal(selectMatches([game]).matches.length, 0); // not an EPL slug
+});
+
+test('starts a new segment at start, on new markets and when due, and stops when no game is open', () => {
+  const current = { bookAssets: ['a', 'b'], startedAt: 0 };
+  const segmentMs = 3600000;
+  assert.deepEqual(plan({ current: null, bookAssets: [], now: 0, segmentMs }), { action: 'none' });
+  assert.equal(plan({ current: null, bookAssets: ['a'], now: 0, segmentMs }).action, 'start');
+  assert.deepEqual(plan({ current, bookAssets: ['a'], now: 1000, segmentMs }), { action: 'none' });
+  assert.deepEqual(plan({ current, bookAssets: ['a', 'c'], now: 1000, segmentMs }), { action: 'start', reason: '1 new markets' });
+  assert.deepEqual(plan({ current, bookAssets: ['a', 'b'], now: segmentMs, segmentMs }), { action: 'start', reason: 'scheduled' });
+  assert.equal(plan({ current, bookAssets: [], now: 1000, segmentMs }).action, 'stop');
+  assert.equal(segmentDir('d', 'nba', new Date('2026-12-23T01:02:03.456Z')),
+    join('d', 'nba', '2026-12-23', 'nba-2026-12-23T01-02-03-456Z'));
+});
+
+test('reads a gzip capture cut off by a crash up to its last complete line', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'frames-'));
+  const lines = Array.from({ length: 2000 }, (_, i) => JSON.stringify({ kind: 'frame', frame_seq: i + 1, raw: 'x'.repeat(i % 50) }));
+  const whole = gzipSync(`${lines.join('\n')}\n`);
+  writeFileSync(join(dir, 'frames.jsonl.gz'), whole.subarray(0, Math.floor(whole.length * 0.6)));
+  const read = [];
+  for await (const line of frameLines(dir)) read.push(line);
+  assert.ok(read.length > 100 && read.length < 2000);
+  assert.deepEqual(read, lines.slice(0, read.length));
+});
+
+test('the gzip sink writes a readable file, flushed while still open', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sink-'));
+  const sink = gzipSink(join(dir, 'frames.jsonl.gz'), 20);
+  sink.write('{"a":1}\n');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const partial = [];
+  for await (const line of frameLines(dir)) partial.push(line);
+  assert.deepEqual(partial, ['{"a":1}']); // readable before close, as after a crash
+  sink.write('{"a":2}\n');
+  await sink.close();
+  const read = [];
+  for await (const line of frameLines(dir)) read.push(line);
+  assert.deepEqual(read, ['{"a":1}', '{"a":2}']);
 });

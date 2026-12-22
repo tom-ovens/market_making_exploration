@@ -10,7 +10,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BOOK_OUTCOME, Reconstructor, frameLines, loadAssets } from './reconstruct.mjs';
+import { Reconstructor, frameLines, isBookAsset, loadAssets } from './reconstruct.mjs';
 import { px, quoteAtTouch } from './strategies.mjs';
 
 const EPS = 1e-9;
@@ -186,7 +186,7 @@ export class Backtester {
 
 export async function backtest(inputDir, params = {}) {
   const all = loadAssets(inputDir);
-  const yesByCondition = new Map([...all.values()].filter(a => a.outcome === BOOK_OUTCOME).map(a => [a.condition_id, a]));
+  const yesByCondition = new Map([...all.values()].filter(isBookAsset).map(a => [a.condition_id, a]));
   const yesAssets = new Map([...yesByCondition.values()].map(a => [a.asset_id, a]));
   const reconstructor = new Reconstructor(all);
   const strategy = quoteAtTouch({ offsetTicks: params.offset ?? 0, size: params.size ?? 100,
@@ -218,7 +218,7 @@ export async function backtest(inputDir, params = {}) {
         const asset = all.get(event.asset_id);
         if (!asset) continue;
         const yes = yesByCondition.get(asset.condition_id);
-        const isYes = asset.outcome === BOOK_OUTCOME;
+        const isYes = isBookAsset(asset);
         // A No trade is the same trade seen from the other side: No at p = Yes at 1 - p, opposite direction.
         const trade = { price: isYes ? px(Number(event.price)) : px(1 - Number(event.price)), size: Number(event.size),
           side: isYes ? event.side : (event.side === 'BUY' ? 'SELL' : 'BUY') };
