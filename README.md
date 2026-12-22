@@ -30,10 +30,20 @@ Try it locally with short segments: `$env:SEGMENT_MINUTES=1; $env:CHECK_SECONDS=
 
 **Installing on a server** (Ubuntu 22.04 or 24.04, 2 vCPU / 4 GB is plenty; rent it in a country where accessing Polymarket is allowed):
 
+The repository is private, so the server needs a read-only *deploy key* to clone it:
+
 ```bash
 # as root on the server
 apt-get update && apt-get install -y git
-git clone https://github.com/tom-ovens/market_making_exploration.git /opt/market_making_exploration
+ssh-keygen -t ed25519 -N "" -f /root/.ssh/github_deploy
+cat /root/.ssh/github_deploy.pub
+# On GitHub: repository > Settings > Deploy keys > Add deploy key, paste the line above, leave write access off.
+cat >> /root/.ssh/config <<'SSH'
+Host github.com
+  IdentityFile /root/.ssh/github_deploy
+  StrictHostKeyChecking accept-new
+SSH
+git clone git@github.com:tom-ovens/market_making_exploration.git /opt/market_making_exploration
 bash /opt/market_making_exploration/deploy/setup.sh
 ```
 
@@ -42,7 +52,7 @@ bash /opt/market_making_exploration/deploy/setup.sh
 ```bash
 journalctl -u polymarket-capture -f          # live log: segments, warnings, a status line every 5 minutes
 systemctl restart polymarket-capture         # after changing /etc/polymarket-capture.env
-cd /opt/market_making_exploration && sudo -u capture git pull && systemctl restart polymarket-capture   # update the code
+git -c safe.directory='*' -C /opt/market_making_exploration pull && chown -R capture:capture /opt/market_making_exploration && systemctl restart polymarket-capture   # update the code (as root, which holds the deploy key)
 du -sh /opt/market_making_exploration/data/live/*                                                       # data size
 ```
 
