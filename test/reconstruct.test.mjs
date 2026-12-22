@@ -82,3 +82,19 @@ test('reconstructs only Yes books and ignores No snapshots and changes', () => {
   assert.equal(engine.counts.ignored_no_snapshots, 1);
   assert.equal(engine.counts.ignored_no_changes, 1);
 });
+
+test('a change at the snapshot\'s sequence that the snapshot already shows is skipped without a flag', () => {
+  const engine = new Reconstructor(new Map([['a', asset]]));
+  engine.changeConnection(1);
+  engine.snapshot(snapshot(), ctx);
+  assert.deepEqual(engine.update(change(10, 'SELL', '0.42', '30'), ctx), []);
+  assert.deepEqual(engine.update(change(10, 'BUY', '0.38', '0'), ctx), []); // removal of an absent level
+  assert.equal(engine.counts.changes_already_in_snapshot, 2);
+  assert.equal(engine.counts.sequence_regressions, 0);
+  const [next] = engine.update(change(11, 'BUY', '0.4', '5'), ctx);
+  assert.deepEqual(next.quality_flags, []);
+  // At the same sequence but different from the snapshot: still a regression.
+  engine.snapshot(snapshot(), ctx);
+  assert.deepEqual(engine.update(change(10, 'SELL', '0.42', '31'), ctx), []);
+  assert.equal(engine.counts.sequence_regressions, 1);
+});

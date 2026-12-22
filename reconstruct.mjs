@@ -53,6 +53,15 @@ function decimalResult(value) {
   return Number(value.toFixed(12));
 }
 
+// Whether a book already shows a change: the level has the change's size (or is absent for size 0).
+function shownIn(state, change) {
+  const side = change.side === 'BUY' ? state.bids : change.side === 'SELL' ? state.asks : null;
+  if (!side) return false;
+  const level = side.get(priceKey(change.price));
+  const size = Number(sizeValue(change.size));
+  return size === 0 ? level === undefined : level !== undefined && Number(level) === size;
+}
+
 export class Reconstructor {
   constructor(assets) {
     this.assets = assets;
@@ -61,7 +70,7 @@ export class Reconstructor {
     this.counts = { snapshots: 0, updates: 0, missing_snapshot: 0, sequence_jumps: 0,
       sequence_regressions: 0, epoch_changes: 0, unsequenced: 0, stale_snapshots: 0, bbo_mismatches: 0,
       same_sequence_snapshot_matches: 0, same_sequence_snapshot_mismatches: 0, advanced_snapshots: 0,
-      ignored_no_snapshots: 0, ignored_no_changes: 0 };
+      ignored_no_snapshots: 0, ignored_no_changes: 0, changes_already_in_snapshot: 0 };
   }
 
   changeConnection(connection) {
@@ -90,7 +99,7 @@ export class Reconstructor {
     }
     const flags = new Set();
     if (!next) { flags.add('unsequenced'); this.counts.unsequenced++; }
-    const state = { bids: levels(event.bids), asks: levels(event.asks), cursor: next, flags };
+    const state = { bids: levels(event.bids), asks: levels(event.asks), cursor: next, flags, fromSnapshot: true };
     if (previous?.cursor && next && previous.cursor.epoch === next.epoch) {
       if (next.seq > previous.cursor.seq) this.counts.advanced_snapshots++;
       else if (next.seq === previous.cursor.seq) {
@@ -133,6 +142,10 @@ export class Reconstructor {
         } else if (next.epoch !== current.epoch) {
           state.flags.add('epoch_changed');
           this.counts.epoch_changes++;
+        } else if (next.seq === current.seq && state.fromSnapshot && priorInEvent === null && shownIn(state, change)) {
+          // The snapshot was taken at this sequence number and already shows this change: nothing to apply.
+          this.counts.changes_already_in_snapshot++;
+          continue;
         } else if (next.seq < current.seq || (next.seq === current.seq && priorInEvent !== next.seq)) {
           state.flags.add('sequence_regression');
           this.counts.sequence_regressions++;
@@ -148,6 +161,7 @@ export class Reconstructor {
         if (Number(size) === 0) side.delete(price);
         else side.set(price, size);
         state.cursor = next;
+        state.fromSnapshot = false;
         priorInEvent = next?.seq ?? null;
         lastApplied = change;
       }
