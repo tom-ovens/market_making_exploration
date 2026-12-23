@@ -71,6 +71,7 @@ export class Reconstructor {
       sequence_regressions: 0, epoch_changes: 0, unsequenced: 0, stale_snapshots: 0, bbo_mismatches: 0,
       same_sequence_snapshot_matches: 0, same_sequence_snapshot_mismatches: 0, advanced_snapshots: 0,
       ignored_no_snapshots: 0, ignored_no_changes: 0, changes_already_in_snapshot: 0 };
+    // changes_already_in_snapshot: changes at or before the sequence of the snapshot just received
   }
 
   changeConnection(connection) {
@@ -142,8 +143,10 @@ export class Reconstructor {
         } else if (next.epoch !== current.epoch) {
           state.flags.add('epoch_changed');
           this.counts.epoch_changes++;
-        } else if (next.seq === current.seq && state.fromSnapshot && priorInEvent === null && shownIn(state, change)) {
-          // The snapshot was taken at this sequence number and already shows this change: nothing to apply.
+        } else if (state.fromSnapshot && priorInEvent === null &&
+            (next.seq < current.seq || (next.seq === current.seq && shownIn(state, change)))) {
+          // Right after a snapshot, the feed can still deliver changes it already includes: older ones (lower
+          // sequence) or the one at its own sequence. Nothing to apply.
           this.counts.changes_already_in_snapshot++;
           continue;
         } else if (next.seq < current.seq || (next.seq === current.seq && priorInEvent !== next.seq)) {

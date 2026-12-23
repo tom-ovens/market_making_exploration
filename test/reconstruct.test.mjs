@@ -41,7 +41,8 @@ test('ignores pre-snapshot updates after reconnect and records cursor regression
   engine.changeConnection(1);
   engine.snapshot(snapshot(), ctx);
   assert.deepEqual(engine.update(change(9, 'BUY', '0.4', '5'), ctx), []);
-  assert.equal(engine.counts.sequence_regressions, 1);
+  assert.equal(engine.counts.changes_already_in_snapshot, 1); // older than the snapshot: already in it
+  assert.equal(engine.counts.sequence_regressions, 0);
   engine.changeConnection(2);
   assert.deepEqual(engine.update(change(11, 'BUY', '0.4', '5'), ctx), []);
   assert.equal(engine.counts.missing_snapshot, 1);
@@ -96,5 +97,20 @@ test('a change at the snapshot\'s sequence that the snapshot already shows is sk
   // At the same sequence but different from the snapshot: still a regression.
   engine.snapshot(snapshot(), ctx);
   assert.deepEqual(engine.update(change(10, 'SELL', '0.42', '31'), ctx), []);
+  assert.equal(engine.counts.sequence_regressions, 1);
+});
+
+test('older changes delivered just after a snapshot are covered by it, but not once the book has moved on', () => {
+  const engine = new Reconstructor(new Map([['a', asset]]));
+  engine.changeConnection(1);
+  engine.snapshot(snapshot(), ctx);
+  assert.deepEqual(engine.update(change(8, 'SELL', '0.42', '99'), ctx), []);
+  assert.deepEqual(engine.update(change(9, 'BUY', '0.40', '1'), ctx), []);
+  assert.equal(engine.counts.changes_already_in_snapshot, 2);
+  assert.equal(engine.counts.sequence_regressions, 0);
+  const [next] = engine.update(change(11, 'BUY', '0.4', '5'), ctx);
+  assert.deepEqual(next.quality_flags, []);
+  assert.equal(next.best_bid_size, '5');
+  assert.deepEqual(engine.update(change(9, 'BUY', '0.40', '1'), ctx), []);
   assert.equal(engine.counts.sequence_regressions, 1);
 });
